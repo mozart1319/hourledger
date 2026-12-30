@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HourLedger — Offline Time Tracker for Freelancers</title>
+<meta name="theme-color" content="#25347a">
+<meta name="description" content="Offline time tracker for freelancers: billable timer, timesheet, CSV and Excel export, and invoice-ready summaries. No account, no tracking.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar no-print">
+  <div class="brand"><span class="logo" aria-hidden="true">HL</span><div><strong>HourLedger</strong><small>by MoZa Creator</small></div></div>
+  <span class="badge">Offline · No account · No tracking</span>
+</header>
+
+<main class="layout">
+  <div class="top-grid no-print">
+    <section class="card timer-card" aria-labelledby="timerTitle">
+      <h2 id="timerTitle">Billable timer</h2>
+      <p class="sub">Built for client work, not focus sessions: every entry becomes a timesheet and invoice line.</p>
+      <div id="timerDisplay" class="timer-display" aria-label="Elapsed time">00:00:00</div>
+      <p id="timerStatus" class="status" role="status" aria-live="polite">Enter a client, then start the timer.</p>
+
+      <label><span>Client *</span><input id="clientInput" type="text" list="clientList" maxlength="60" placeholder="e.g. Acme Studio" autocomplete="off"></label>
+      <label><span>Project</span><input id="projectInput" type="text" maxlength="80" placeholder="e.g. Website redesign" autocomplete="off"></label>
+      <label><span>Task</span><input id="taskInput" type="text" maxlength="100" placeholder="e.g. Design review" autocomplete="off"></label>
+      <div class="row2">
+        <label><span>Hourly rate</span><input id="rateInput" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></label>
+        <label class="check pad-top"><input id="billableToggle" type="checkbox" checked> Billable</label>
+      </div>
+      <label><span>Note</span><input id="noteInput" type="text" maxlength="200" placeholder="Optional note for this block" autocomplete="off"></label>
+      <div class="controls">
+        <button id="startBtn" class="primary" type="button">Start timer</button>
+        <button id="stopBtn" class="danger" type="button" disabled>Stop &amp; save</button>
+      </div>
+    </section>
+
+    <div class="side-stack">
+      <section class="stats-row" aria-label="Totals for the current filter">
+        <div class="card stat"><strong id="totalHours">0m</strong><span>Time (filtered)</span></div>
+        <div class="card stat"><strong id="totalAmount">$0.00</strong><span>Billable amount</span></div>
+        <div class="card stat"><strong id="entryCount">0</strong><span>Entries shown</span></div>
+      </section>
+
+      <section class="card" aria-labelledby="manualTitle">
+        <h2 id="manualTitle">Add entry manually</h2>
+        <p id="editBanner" class="edit-banner" hidden>Editing an existing entry. Save changes or cancel.</p>
+        <form id="manualForm">
+          <div class="row3">
+            <label><span>Date</span><input id="mDate" type="date" required></label>
+            <label><span>Start</span><input id="mStart" type="time" required></label>
+            <label><span>End</span><input id="mEnd" type="time" required></label>
+          </div>
+          <div class="row2">
+            <label><span>Client *</span><input id="mClient" type="text" list="clientList" maxlength="60" required placeholder="e.g. Acme Studio"></label>
+            <label><span>Hourly rate</span><input id="mRate" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></label>
+          </div>
+          <label><span>Project</span><input id="mProject" type="text" maxlength="80" placeholder="e.g. Website redesign"></label>
+          <label><span>Task</span><input id="mTask" type="text" maxlength="100" placeholder="e.g. Design review"></label>
+          <label><span>Note</span><input id="mNote" type="text" maxlength="200" placeholder="Optional note"></label>
+          <p id="formStatus" class="status" role="status" aria-live="polite"></p>
+          <div class="row-between">
+            <label class="check"><input id="mBillable" type="checkbox" checked> Billable</label>
+            <div class="controls inline">
+              <button id="cancelEditBtn" class="ghost" type="button" hidden>Cancel edit</button>
+              <button id="manualSubmitBtn" class="primary" type="submit">Add entry</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <datalist id="clientList"></datalist>
+
+  <section class="card no-print" aria-labelledby="timesheetTitle">
+    <div class="section-head">
+      <div><h2 id="timesheetTitle">Timesheet</h2><p class="sub">Filter, then export exactly what you see. Data stays on this device.</p></div>
+      <div class="actions">
+        <button id="sampleBtn" class="ghost" type="button">Add sample entries</button>
+        <button id="exportCsvBtn" class="secondary" type="button">Export CSV</button>
+        <button id="exportXlsxBtn" class="secondary" type="button">Export Excel (.xlsx)</button>
+        <button id="exportJsonBtn" class="ghost" type="button">Backup (.json)</button>
+        <label class="ghost btnlike">Import backup<input id="importFile" type="file" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+
+    <div class="filters">
+      <label><span>Client</span><select id="filterClient"></select></label>
+      <label><span>From</span><input id="filterFrom" type="date"></label>
+      <label><span>To</span><input id="filterTo" type="date"></label>
+      <label class="grow"><span>Search</span><input id="filterSearch" type="search" placeholder="Client, project, task or note"></label>
+      <button id="clearFiltersBtn" class="ghost" type="button">Clear filters</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Client</th><th>Project / Task</th><th>Duration</th><th>Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="entriesBody"></tbody>
+      </table>
+      <p id="emptyState" class="empty">No entries yet. Start the timer, add an entry manually, or load sample entries.</p>
+    </div>
+    <div class="section-foot">
+      <p id="totalsLine" class="totals" role="status"></p>
+      <button id="clearAllBtn" class="linklike danger-text" type="button">Delete all entries</button>
+    </div>
+  </section>
+
+  <section class="card invoice-card" id="invoiceCard" aria-labelledby="invoiceTitle">
+    <div class="section-head">
+      <div><h2 id="invoiceTitle">Invoice summary</h2><p class="sub no-print">Grouped by client, project and task for the selected period.</p></div>
+      <button id="printInvoiceBtn" class="primary no-print" type="button">Print invoice</button>
+    </div>
+    <div class="invoice-head">
+      <div><strong id="invBusinessLabel">Your business</strong><span id="invMeta">Invoice</span></div>
+      <div class="inv-total-box"><span>Total due</span><strong id="invTotal">$0.00</strong></div>
+    </div>
+    <div class="invoice-grid">
+      <div class="invoice-settings no-print">
+        <label><span>Your name / business</span><input id="invBusiness" type="text" maxlength="80" placeholder="e.g. Moza Creator"></label>
+        <div class="row2">
+          <label><span>Invoice #</span><input id="invNumber" type="text" maxlength="30" placeholder="INV-001"></label>
+          <label><span>Currency</span><select id="invCurrency"><option value="$">$ USD</option><option value="€">€ EUR</option><option value="£">£ GBP</option><option value="¥">¥ CNY/JPY</option></select></label>
+        </div>
+        <div class="row2">
+          <label><span>From</span><input id="invFrom" type="date"></label>
+          <label><span>To</span><input id="invTo" type="date"></label>
+        </div>
+        <label><span>Client</span><select id="invClient"></select></label>
+        <label class="check"><input id="invBillableOnly" type="checkbox" checked> Billable entries only</label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Client / Project / Task</th><th>Hours</th><th>Rate</th><th>Amount</th></tr></thead>
+          <tbody id="invSummaryBody"></tbody>
+        </table>
+        <p id="invEmpty" class="empty">No billable time in this period yet.</p>
+        <p class="totals">Total hours: <strong id="invHours">0.00</strong> · Total due: <strong id="invTotalInline">$0.00</strong></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer no-print">HourLedger works fully offline. Entries, rates and invoice settings are stored only on this device — export a backup before clearing browser data.</footer>
+<script src="app.js"></script>
+</body>
+</html>
